@@ -85,7 +85,8 @@ let state = {tab:'heroes', q:'', role:'', lane:'', sort:'wr'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const img = id => (DB.byId[id] && DB.byId[id].img) || `heads/${id}.webp`;
-const wrCls = w => w >= 52 ? 'wr-hi' : (w < 48 ? 'wr-lo' : '');
+const fx = (v, d) => v == null ? '—' : v.toFixed(d);
+const wrCls = w => w == null ? '' : w >= 52 ? 'wr-hi' : (w < 48 ? 'wr-lo' : '');
 const roles = h => h.roles.map(r => ROLE[r] || r).join(' · ');
 const lanes = h => h.lanes.map(l => LANE[l] || l).join(' · ');
 
@@ -107,9 +108,9 @@ function heroRow(h){
     <img class="ava" src="${img(h.id)}" loading="lazy" alt="">
     <div><div class="name">${esc(h.name)}</div><div class="sub">${roles(h)}</div></div>
     <div class="stats">
-      <div class="${wrCls(h.wr)}">${h.wr.toFixed(1)}<small>побед %</small></div>
-      <div>${h.pick.toFixed(2)}<small>выбор %</small></div>
-      <div>${h.ban.toFixed(1)}<small>бан %</small></div>
+      <div class="${wrCls(h.wr)}">${fx(h.wr,1)}<small>побед %</small></div>
+      <div>${fx(h.pick,2)}<small>выбор %</small></div>
+      <div>${fx(h.ban,1)}<small>бан %</small></div>
     </div></div>`;
 }
 
@@ -121,7 +122,7 @@ function viewHeroes(){
     (!state.q || h.name.toLowerCase().includes(state.q.toLowerCase())) &&
     (!state.role || h.roles.includes(state.role)) &&
     (!state.lane || h.lanes.includes(state.lane)));
-  list.sort((a,b) => state.sort==='name' ? a.name.localeCompare(b.name,'ru') : b[state.sort]-a[state.sort]);
+  list.sort((a,b) => state.sort==='name' ? a.name.localeCompare(b.name,'ru') : (b[state.sort]??-1)-(a[state.sort]??-1));
   $('#app').innerHTML = `
     <input class="search" id="q" placeholder="Поиск героя…" value="${esc(state.q)}">
     <div class="chips">${roleChips}</div>
@@ -144,15 +145,15 @@ function matchList(items, cls){
 
 function viewHero(id){
   const h = DB.byId[id]; if (!h) { location.hash = ''; return; }
-  const rank = [...DB.heroes].sort((a,b)=>b.wr-a.wr).findIndex(x=>x.id===h.id) + 1;
+  const stat = DB.heroes.filter(x=>x.wr!=null); const rank = [...stat].sort((a,b)=>b.wr-a.wr).findIndex(x=>x.id===h.id) + 1;
   $('#app').innerHTML = `
     <span class="back" id="back">‹ Все герои</span>
     <div class="hero-top"><img class="ava" src="${img(h.id)}" alt="">
       <div><h1>${esc(h.name)}</h1><div class="sub">${roles(h)}</div><div class="sub">Линии: ${lanes(h)}</div></div></div>
     <div class="tiles">
-      <div class="tile"><b class="${wrCls(h.wr)}">${h.wr.toFixed(1)}%</b><span>побед · ${rank}-й из ${DB.heroes.length}</span></div>
-      <div class="tile"><b>${h.pick.toFixed(2)}%</b><span>выбор</span></div>
-      <div class="tile"><b>${h.ban.toFixed(1)}%</b><span>бан</span></div>
+      <div class="tile"><b class="${wrCls(h.wr)}">${fx(h.wr,1)}%</b><span>${rank ? `побед · ${rank}-й из ${stat.length}` : 'новый герой — статистики пока нет'}</span></div>
+      <div class="tile"><b>${fx(h.pick,2)}%</b><span>выбор</span></div>
+      <div class="tile"><b>${fx(h.ban,1)}%</b><span>бан</span></div>
     </div>
     <h2>Кто контрит ${esc(h.name)}</h2>
     ${matchList(h.counteredBy, 'wr-lo')}
@@ -168,7 +169,7 @@ function viewHero(id){
 }
 
 function viewMeta(){
-  const top = (k, n, asc) => [...DB.heroes].sort((a,b)=> asc ? a[k]-b[k] : b[k]-a[k]).slice(0,n);
+  const top = (k, n, asc) => [...DB.heroes.filter(x=>x.wr!=null)].sort((a,b)=> asc ? a[k]-b[k] : b[k]-a[k]).slice(0,n);
   $('#app').innerHTML = `
     <h2>Сильнейшие сейчас</h2><div class="list">${top('wr',10).map(heroRow).join('')}</div>
     <h2>Чаще всего банят</h2><div class="list">${top('ban',8).map(heroRow).join('')}</div>
@@ -190,9 +191,16 @@ function viewAnalyze(){
 }
 
 function viewTeam(){
+  const bot = DB.cfg.bot || 'mlbb_shtab_bot';
   $('#app').innerHTML = `<div class="card"><h2 style="margin-top:0">Поиск тиммейтов и команд</h2>
-    <p class="sub" style="font-size:14px">Скоро здесь можно будет создать анкету (ранг, роль, сервер, время игры) и найти напарников для ранкеда или команду для турниров.</p>
-    <div class="empty">Раздел в разработке</div></div>`;
+    <ol class="steps">
+      <li>Создай анкету: ранг, роли, регион, время игры и цель — рейтинг, турниры или просто поиграть.</li>
+      <li>Ищи игроков к себе в пати или команду, которая набирает людей. Сначала показываются игроки твоего региона и похожего ранга.</li>
+      <li>Понравилась анкета — жми «Написать», переписка идёт напрямую в Telegram.</li>
+    </ol>
+    <button class="btn" id="tm">Открыть поиск в боте</button></div>`;
+  const url = `https://t.me/${bot}?start=team`;
+  $('#tm').onclick = () => { if (tg) { tg.openTelegramLink(url); tg.close(); } else location.href = url; };
 }
 
 function viewNews(){
@@ -200,7 +208,8 @@ function viewNews(){
   $('#app').innerHTML = `<div class="card"><h2 style="margin-top:0">Новости MLBB</h2>
     <p class="sub" style="font-size:14px">Патчи, изменения героев, турниры EECA и события — в нашем канале.</p>
     ${ch ? `<button class="btn" id="ch">Открыть канал</button>` : '<div class="empty">Канал скоро появится</div>'}</div>`;
-  if (ch) $('#ch').onclick = () => tg ? tg.openTelegramLink(ch) : (location.href = ch);
+  const chUrl = 'https://t.me/' + String(ch).replace(/^@|^https?:\/\/t\.me\//, '');
+  if (ch) $('#ch').onclick = () => tg ? tg.openTelegramLink(chUrl) : (location.href = chUrl);
 }
 
 function route(){
