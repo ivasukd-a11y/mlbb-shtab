@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>MLBB Штаб</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg0:#070d22; --bg1:#0c1636; --card:#111d45; --card2:#16265a; --line:#24366f;
+    --gold:#e9c46a; --gold2:#b8902f; --text:#eef2ff; --muted:#93a0c8;
+    --good:#4ad07f; --bad:#ff6b6b; --blue:#5ab4ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg0);color:var(--text);font:15px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  body{background:radial-gradient(120% 60% at 50% -10%,#1b2f73 0%,var(--bg1) 45%,var(--bg0) 100%) fixed;min-height:100vh;padding-bottom:78px}
+  header{position:sticky;top:0;z-index:5;padding:12px 16px 10px;background:linear-gradient(180deg,rgba(7,13,34,.97),rgba(7,13,34,.88));backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand b{font-size:19px;letter-spacing:.5px;background:linear-gradient(180deg,#fff3c4,var(--gold) 55%,var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:2px 8px;margin-left:auto}
+  main{padding:12px 14px}
+  h2{font-size:17px;margin:18px 2px 10px;color:var(--gold);letter-spacing:.3px}
+  .search{width:100%;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0a1434;color:var(--text);font-size:15px;outline:none}
+  .search:focus{border-color:var(--gold2)}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:13px;cursor:pointer;white-space:nowrap}
+  .chip.on{background:linear-gradient(180deg,#f3d98a,var(--gold) 60%,var(--gold2));color:#1a1300;border-color:var(--gold);font-weight:600}
+  .sortbar{display:flex;gap:6px;margin:8px 0 6px;font-size:12px;color:var(--muted);align-items:center}
+  .sortbar span{margin-right:2px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);cursor:pointer}
+  .row:active{transform:scale(.99)}
+  .ava{width:48px;height:48px;border-radius:50%;border:2px solid var(--gold2);background:#0a1434;flex:none;object-fit:cover}
+  .ava.sm{width:38px;height:38px;border-width:1.5px}
+  .name{font-weight:600}
+  .sub{font-size:12px;color:var(--muted)}
+  .stats{margin-left:auto;display:grid;grid-template-columns:repeat(3,52px);text-align:right;gap:2px;font-variant-numeric:tabular-nums}
+  .stats div{font-size:14px;font-weight:600}
+  .stats small{display:block;font-size:10px;color:var(--muted);font-weight:400}
+  .wr-hi{color:var(--good)} .wr-lo{color:var(--bad)}
+  .hero-top{display:flex;gap:14px;align-items:center;margin-top:6px}
+  .hero-top .ava{width:84px;height:84px;border-width:3px;box-shadow:0 0 22px rgba(233,196,106,.35)}
+  .hero-top h1{margin:0;font-size:24px}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .tile{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+  .tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .tile span{font-size:11px;color:var(--muted)}
+  .mrow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);cursor:pointer}
+  .mrow .plus{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+  .note{font-size:12px;color:var(--muted);margin:6px 2px 0}
+  .empty{padding:14px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px;text-align:center}
+  .back{display:inline-block;color:var(--gold);cursor:pointer;margin:4px 0;font-size:14px}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+  .btn{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:0;font-weight:700;font-size:15px;color:#1a1300;background:linear-gradient(180deg,#f6de95,var(--gold) 55%,var(--gold2));cursor:pointer}
+  .steps{margin:8px 0 0;padding-left:20px} .steps li{margin:6px 0}
+  nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(7,13,34,.97);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:6}
+  nav button{flex:1;background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:4px 0}
+  nav button i{font-style:normal;font-size:20px;filter:grayscale(.6)}
+  nav button.on{color:var(--gold)} nav button.on i{filter:none}
+  footer{font-size:11px;color:var(--muted);text-align:center;margin:22px 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>MLBB ШТАБ</b><span class="tag" id="upd">загрузка…</span></div>
+</header>
+<main id="app"></main>
+<nav id="nav">
+  <button data-tab="heroes" class="on"><i>🦸</i>Герои</button>
+  <button data-tab="meta"><i>🏆</i>Мета</button>
+  <button data-tab="analyze"><i>📊</i>Разбор</button>
+  <button data-tab="team"><i>👥</i>Команды</button>
+  <button data-tab="news"><i>📰</i>Новости</button>
+</nav>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#070d22'); tg.setBackgroundColor('#070d22'); } catch(e){} }
+
+const ROLE = {tank:'Танк', fighter:'Боец', assassin:'Убийца', mage:'Маг', marksman:'Стрелок', support:'Поддержка'};
+const LANE = {'Gold Lane':'Золото','Exp Lane':'Опыт','Mid Lane':'Центр','Jungle':'Лес','Roam':'Роум'};
+let DB = {heroes:[], byId:{}, cfg:{}};
+let state = {tab:'heroes', q:'', role:'', lane:'', sort:'wr'};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const img = id => (DB.byId[id] && DB.byId[id].img) || `heads/${id}.webp`;
+const wrCls = w => w >= 52 ? 'wr-hi' : (w < 48 ? 'wr-lo' : '');
+const roles = h => h.roles.map(r => ROLE[r] || r).join(' · ');
+const lanes = h => h.lanes.map(l => LANE[l] || l).join(' · ');
+
+async function load(){
+  const r = await fetch('api/heroes.json'); const d = await r.json();
+  DB.heroes = d.heroes; DB.cfg = d.config || {};
+  DB.heroes.forEach(h => DB.byId[h.id] = h);
+  $('#upd').textContent = d.updated ? 'данные: ' + d.updated : 'данные Moonton';
+  const start = new URLSearchParams(location.search).get('tab');
+  if (start && ['heroes','meta','analyze','team','news'].includes(start)) {
+    state.tab = start;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === start));
+  }
+  route();
+}
+
+function heroRow(h){
+  return `<div class="row" data-hero="${h.id}">
+    <img class="ava" src="${img(h.id)}" loading="lazy" alt="">
+    <div><div class="name">${esc(h.name)}</div><div class="sub">${roles(h)}</div></div>
+    <div class="stats">
+      <div class="${wrCls(h.wr)}">${h.wr.toFixed(1)}<small>побед %</small></div>
+      <div>${h.pick.toFixed(2)}<small>выбор %</small></div>
+      <div>${h.ban.toFixed(1)}<small>бан %</small></div>
+    </div></div>`;
+}
+
+function viewHeroes(){
+  const roleChips = ['', ...Object.keys(ROLE)].map(r => `<div class="chip ${state.role===r?'on':''}" data-role="${r}">${r?ROLE[r]:'Все'}</div>`).join('');
+  const laneChips = ['', ...Object.keys(LANE)].map(l => `<div class="chip ${state.lane===l?'on':''}" data-lane="${l}">${l?LANE[l]:'Все линии'}</div>`).join('');
+  const sorts = [['wr','Победы'],['pick','Выбор'],['ban','Бан'],['name','А–Я']].map(([k,t]) => `<div class="chip ${state.sort===k?'on':''}" data-sort="${k}">${t}</div>`).join('');
+  let list = DB.heroes.filter(h =>
+    (!state.q || h.name.toLowerCase().includes(state.q.toLowerCase())) &&
+    (!state.role || h.roles.includes(state.role)) &&
+    (!state.lane || h.lanes.includes(state.lane)));
+  list.sort((a,b) => state.sort==='name' ? a.name.localeCompare(b.name,'ru') : b[state.sort]-a[state.sort]);
+  $('#app').innerHTML = `
+    <input class="search" id="q" placeholder="Поиск героя…" value="${esc(state.q)}">
+    <div class="chips">${roleChips}</div>
+    <div class="chips">${laneChips}</div>
+    <div class="sortbar"><span>Сортировка:</span></div>
+    <div class="chips" style="padding-top:0">${sorts}</div>
+    <div class="note">${list.length} из ${DB.heroes.length} героев · ${esc(DB.cfg.period || '')}</div>
+    <div class="list" style="margin-top:8px">${list.map(heroRow).join('') || '<div class="empty">Ничего не найдено</div>'}</div>
+    <footer>Неофициальное приложение. Данные и изображения © Moonton.</footer>`;
+  const q = $('#q'); q.oninput = e => { state.q = e.target.value; const p = q.selectionStart; viewHeroes(); const n=$('#q'); n.focus(); n.setSelectionRange(p,p); };
+}
+
+function matchList(items, cls){
+  if (!items || !items.length) return '<div class="empty">Нет данных</div>';
+  return `<div class="list">${items.map(x => { const h = DB.byId[x.id]; if (!h) return '';
+    return `<div class="mrow" data-hero="${h.id}"><img class="ava sm" src="${img(h.id)}" loading="lazy" alt="">
+      <div><div class="name">${esc(h.name)}</div><div class="sub">${roles(h)}</div></div>
+      <div class="plus ${cls}">+${x.plus.toFixed(1)}%</div></div>`; }).join('')}</div>`;
+}
+
+function viewHero(id){
+  const h = DB.byId[id]; if (!h) { location.hash = ''; return; }
+  const rank = [...DB.heroes].sort((a,b)=>b.wr-a.wr).findIndex(x=>x.id===h.id) + 1;
+  $('#app').innerHTML = `
+    <span class="back" id="back">‹ Все герои</span>
+    <div class="hero-top"><img class="ava" src="${img(h.id)}" alt="">
+      <div><h1>${esc(h.name)}</h1><div class="sub">${roles(h)}</div><div class="sub">Линии: ${lanes(h)}</div></div></div>
+    <div class="tiles">
+      <div class="tile"><b class="${wrCls(h.wr)}">${h.wr.toFixed(1)}%</b><span>побед · ${rank}-й из ${DB.heroes.length}</span></div>
+      <div class="tile"><b>${h.pick.toFixed(2)}%</b><span>выбор</span></div>
+      <div class="tile"><b>${h.ban.toFixed(1)}%</b><span>бан</span></div>
+    </div>
+    <h2>Кто контрит ${esc(h.name)}</h2>
+    ${matchList(h.counteredBy, 'wr-lo')}
+    <div class="note">На сколько процентов этот герой поднимает свой винрейт против ${esc(h.name)}.</div>
+    <h2>Кого контрит ${esc(h.name)}</h2>
+    ${matchList(h.counters, 'wr-hi')}
+    <div class="note">Герои, против которых ${esc(h.name)} выигрывает чаще обычного.</div>
+    <h2>Лучшие союзники</h2>
+    ${h.synergy && h.synergy.length ? matchList(h.synergy, 'wr-hi') : '<div class="empty">Синергии появятся после первого сбора данных со страниц героев.</div>'}
+    <footer>Неофициальное приложение. Данные и изображения © Moonton.</footer>`;
+  $('#back').onclick = () => history.back();
+  window.scrollTo(0,0);
+}
+
+function viewMeta(){
+  const top = (k, n, asc) => [...DB.heroes].sort((a,b)=> asc ? a[k]-b[k] : b[k]-a[k]).slice(0,n);
+  $('#app').innerHTML = `
+    <h2>Сильнейшие сейчас</h2><div class="list">${top('wr',10).map(heroRow).join('')}</div>
+    <h2>Чаще всего банят</h2><div class="list">${top('ban',8).map(heroRow).join('')}</div>
+    <h2>Самые популярные</h2><div class="list">${top('pick',8).map(heroRow).join('')}</div>
+    <h2>Слабейшие сейчас</h2><div class="list">${top('wr',5,true).map(heroRow).join('')}</div>
+    <footer>Неофициальное приложение. Данные и изображения © Moonton.</footer>`;
+}
+
+function viewAnalyze(){
+  $('#app').innerHTML = `<div class="card">
+    <h2 style="margin-top:0">Разбор матча по скриншотам</h2>
+    <ol class="steps">
+      <li>После матча сделай два скриншота: экран результатов и экран «Данные».</li>
+      <li>Отправь их боту <b>файлом</b> (скрепка → Файл) или фото в <b>HD</b>.</li>
+      <li>Выбери свою линию — и получи разбор: ошибки, сборку против состава и контрпики.</li>
+    </ol>
+    <button class="btn" id="go">Отправить скриншоты боту</button></div>`;
+  $('#go').onclick = () => tg ? tg.close() : null;
+}
+
+function viewTeam(){
+  $('#app').innerHTML = `<div class="card"><h2 style="margin-top:0">Поиск тиммейтов и команд</h2>
+    <p class="sub" style="font-size:14px">Скоро здесь можно будет создать анкету (ранг, роль, сервер, время игры) и найти напарников для ранкеда или команду для турниров.</p>
+    <div class="empty">Раздел в разработке</div></div>`;
+}
+
+function viewNews(){
+  const ch = DB.cfg.news_channel;
+  $('#app').innerHTML = `<div class="card"><h2 style="margin-top:0">Новости MLBB</h2>
+    <p class="sub" style="font-size:14px">Патчи, изменения героев, турниры EECA и события — в нашем канале.</p>
+    ${ch ? `<button class="btn" id="ch">Открыть канал</button>` : '<div class="empty">Канал скоро появится</div>'}</div>`;
+  if (ch) $('#ch').onclick = () => tg ? tg.openTelegramLink(ch) : (location.href = ch);
+}
+
+function route(){
+  const m = location.hash.match(/^#\/hero\/(\d+)/);
+  if (m) return viewHero(+m[1]);
+  ({heroes:viewHeroes, meta:viewMeta, analyze:viewAnalyze, team:viewTeam, news:viewNews})[state.tab]();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-hero],[data-role],[data-lane],[data-sort],nav button');
+  if (!t) return;
+  if (t.dataset.hero) { location.hash = '#/hero/' + t.dataset.hero; return; }
+  if (t.dataset.role !== undefined) state.role = t.dataset.role;
+  else if (t.dataset.lane !== undefined) state.lane = t.dataset.lane;
+  else if (t.dataset.sort) state.sort = t.dataset.sort;
+  else if (t.dataset.tab) {
+    state.tab = t.dataset.tab;
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === t));
+    if (location.hash) { history.pushState('', '', location.pathname + location.search); }
+    window.scrollTo(0,0);
+  }
+  route();
+});
+window.addEventListener('hashchange', route);
+load().catch(() => { $('#app').innerHTML = '<div class="empty">Не удалось загрузить данные. Попробуй открыть ещё раз.</div>'; });
+</script>
+</body>
+</html>
