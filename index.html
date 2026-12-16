@@ -502,11 +502,11 @@ async function saveForm(){
 function viewMore(){
   const ch = DB.cfg.news_channel; const bot = DB.cfg.bot || 'mlbb_shtab_bot';
   $('#app').innerHTML = `
-    <div class="card"><h2 style="margin-top:0">📊 Разбор матча</h2>
+    ${DB.cfg.analyze ? `<div class="card"><h2 style="margin-top:0">📊 Разбор матча</h2>
       <ol class="steps"><li>После матча сделай два скриншота: экран результатов и экран «Данные».</li>
         <li>Отправь их боту <b>файлом</b> (скрепка → Файл) или фото в <b>HD</b>.</li>
         <li>Выбери свою линию и получи разбор: оценки, ошибки, сборку против состава, контрпики и план на следующий матч.</li></ol>
-      <button class="btn" data-link="https://t.me/${esc(bot)}?start=analyze">Отправить скриншоты боту</button></div>
+      <button class="btn" data-link="https://t.me/${esc(bot)}?start=analyze" data-close="1">Отправить скриншоты боту</button></div>` : ''}
     <div class="card"><h2 style="margin-top:0">📰 Новости MLBB</h2>
       <div class="sub" style="font-size:14px">Патчи, изменения героев, новые герои и события.</div>
       ${ch ? `<button class="btn" data-link="https://t.me/${esc(String(ch).replace(/^@/,''))}">Открыть канал</button>` : '<div class="empty" style="margin-top:10px">Канал скоро появится</div>'}</div>
@@ -529,7 +529,12 @@ document.addEventListener('click', e => {
   if (d.player) { location.hash = '#/player/' + d.player; return; }
   if (d.vote) return doVote(+d.uid, +d.vote);
   if (d.write) { const u = 'https://t.me/' + d.write; return tg ? tg.openTelegramLink(u) : window.open(u); }
-  if (d.link) { return tg ? tg.openTelegramLink(d.link) : window.open(d.link); }
+  if (d.link) {
+    if (!tg) return window.open(d.link);
+    tg.openTelegramLink(d.link);
+    if (d.close) setTimeout(() => tg.close(), 350);  // ссылка на своего бота: закрываем приложение, чат уже открыт
+    return;
+  }
   if (d.copy) { navigator.clipboard && navigator.clipboard.writeText(d.copy); return toast('ID скопирован'); }
   if (d.go) { setTab(d.go); return route(); }
   if (d.f) { readForm(); const multi = d.multi;
