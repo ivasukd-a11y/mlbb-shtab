@@ -155,7 +155,7 @@ const TABS = ['meta','heroes','players','me','more'];
 const FOOT = '<footer>Неофициальное приложение. Данные и изображения героев © Moonton.</footer>';
 
 let DB = {heroes:[], byId:{}, cfg:{}};
-let state = {tab:'meta', q:'', role:'', lane:'', sort:'meta', metaRole:'',
+let state = {tab:'meta', q:'', role:'', lane:'', sort:'meta', metaRole:'', period:'7',
              pkind:'player', prole:'', pregion:'', prank:0};
 let ME = undefined;           // мой профиль с сервера (undefined — ещё не загружали)
 
@@ -208,7 +208,8 @@ function apiError(e){
 async function load(){
   const r = await fetch('api/heroes.json', {cache:'no-cache'}); const d = await r.json();
   DB.heroes = d.heroes; DB.cfg = d.config || {};
-  DB.heroes.forEach(h => DB.byId[h.id] = h);
+  DB.heroes.forEach(h => { DB.byId[h.id] = h;
+    h._w = {wr:h.wr, pick:h.pick, ban:h.ban, meta:h.meta, place:h.place, tier:h.tier}; });
   $('#upd').textContent = d.updated ? 'данные: ' + d.updated.split('-').reverse().join('.') : 'данные Moonton';
   const start = new URLSearchParams(location.search).get('tab');
   const map = {team:'players', analyze:'more', news:'more'};
@@ -216,6 +217,19 @@ async function load(){
   if (t && TABS.includes(t)) setTab(t, true);
   route();
 }
+// период статистики: '7' — неделя, '1' — последний день
+const STAT_KEYS = ['wr','pick','ban','meta','place','tier'];
+function applyPeriod(p){
+  state.period = p;
+  DB.heroes.forEach(h => { const src = p === '1' ? h.d1 : h._w;
+    STAT_KEYS.forEach(k => h[k] = src ? src[k] : (k === 'tier' || k === 'place' ? undefined : null)); });
+}
+const periodName = () => state.period === '1' ? 'последний день' : (DB.cfg.period || '7 дней');
+function periodSeg(){
+  if (!DB.cfg.has_day) return '';
+  return `<div class="seg" style="margin-bottom:6px"><div class="${state.period==='1'?'on':''}" data-period="1">📅 За день</div><div class="${state.period==='7'?'on':''}" data-period="7">🗓 За неделю</div></div>`;
+}
+
 function setTab(t, silent){
   state.tab = t;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -257,7 +271,8 @@ function viewMeta(){
   }).join('');
 
   $('#app').innerHTML = `
-    <div class="lead">Кто сейчас сильнее всех: винрейт, пики и баны за ${esc(DB.cfg.period || '7 дней')}.</div>
+    ${periodSeg()}
+    <div class="lead">Кто сейчас сильнее всех: винрейт, пики и баны за ${esc(periodName())}.</div>
     <div class="chips">${roleChips}</div>
     <h2>🏆 Топ меты</h2>
     ${byMeta.length >= 3 ? `<div class="podium">${pod(p2,2)}${pod(p1,1)}${pod(p3,3)}</div>` : '<div class="empty">Мало данных</div>'}
@@ -295,11 +310,12 @@ function viewHeroes(){
     (!state.lane || h.lanes.includes(state.lane)));
   list.sort((a,b) => state.sort==='name' ? a.name.localeCompare(b.name,'ru') : (b[state.sort]??-99)-(a[state.sort]??-99));
   $('#app').innerHTML = `
+    ${periodSeg()}
     <input class="search" id="q" placeholder="🔍 Поиск героя…" value="${esc(state.q)}">
     <div class="chips">${roleChips}</div>
     <div class="chips">${laneChips}</div>
     <div class="chips">${sorts}</div>
-    <div class="note">${list.length} из ${DB.heroes.length} героев · ${esc(DB.cfg.period || '')}</div>
+    <div class="note">${list.length} из ${DB.heroes.length} героев · ${esc(periodName())}</div>
     <div class="list" style="margin-top:8px">${list.map(heroRow).join('') || '<div class="empty">Ничего не найдено</div>'}</div>
     ${FOOT}`;
   const q = $('#q'); q.oninput = e => { state.q = e.target.value; const p = q.selectionStart; viewHeroes(); const n=$('#q'); n.focus(); n.setSelectionRange(p,p); };
@@ -324,6 +340,7 @@ function viewHero(id){
       <div class="tile"><b>${fx(h.pick,2)}%</b><span>выбор</span></div>
       <div class="tile"><b>${fx(h.ban,1)}%</b><span>бан</span></div>
     </div>
+    <div class="note">Показатели — за ${esc(periodName())}. Контрпики и союзники — за неделю.</div>
     <h2>⚔️ Кто контрит ${esc(h.name)}</h2>
     ${matchList(h.counteredBy, 'wr-lo')}
     <div class="note">На столько процентов этот герой поднимает свой винрейт против ${esc(h.name)}. Против них играй осторожнее или не бери ${esc(h.name)}.</div>
@@ -522,7 +539,7 @@ function route(){
   ({meta:viewMeta, heroes:viewHeroes, players:viewPlayers, me:viewMe, more:viewMore})[state.tab]();
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-hero],[data-player],[data-role],[data-lane],[data-sort],[data-mrole],[data-pkind],[data-prole],[data-pregion],[data-f],[data-addmain],[data-unmain],[data-vote],[data-write],[data-link],[data-copy],[data-go],[data-act],nav button');
+  const t = e.target.closest('[data-period],[data-hero],[data-player],[data-role],[data-lane],[data-sort],[data-mrole],[data-pkind],[data-prole],[data-pregion],[data-f],[data-addmain],[data-unmain],[data-vote],[data-write],[data-link],[data-copy],[data-go],[data-act],nav button');
   if (!t) return;
   const d = t.dataset;
   if (d.hero) { location.hash = '#/hero/' + d.hero; return; }
@@ -552,6 +569,7 @@ document.addEventListener('click', e => {
     if (d.act === 'bump') return api('/api/me/active', {method:'POST', body:{active: true}}).then(() => { toast('Профиль поднят наверх 🔝'); viewMe(); }).catch(() => toast('Сервер не в сети'));
     return;
   }
+  if (d.period) { applyPeriod(d.period); haptic(); return route(); }
   if (d.role !== undefined) state.role = d.role;
   else if (d.lane !== undefined) state.lane = d.lane;
   else if (d.sort) state.sort = d.sort;
