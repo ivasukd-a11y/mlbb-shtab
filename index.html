@@ -155,7 +155,7 @@ const TABS = ['meta','heroes','players','me','more'];
 const FOOT = '<footer>Неофициальное приложение. Данные и изображения героев © Moonton.</footer>';
 
 let DB = {heroes:[], byId:{}, cfg:{}};
-let state = {tab:'meta', q:'', role:'', lane:'', sort:'meta', metaRole:'', period:'7',
+let state = {tab:'meta', q:'', role:'', lane:'', sort:'meta', metaRole:'', period:'7', metaSort:'meta',
              pkind:'player', prole:'', pregion:'', prank:0};
 let ME = undefined;           // мой профиль с сервера (undefined — ещё не загружали)
 
@@ -247,7 +247,8 @@ function compactRow(h, i, val, sub){
 function viewMeta(){
   const all = stat().filter(h => !state.metaRole || h.roles.includes(state.metaRole));
   const byMeta = [...all].sort((a,b) => b.meta - a.meta);
-  const [p1, p2, p3] = byMeta;
+  const byTop = state.metaSort === 'wr' ? [...all].sort((a,b) => b.wr - a.wr) : byMeta;
+  const [p1, p2, p3] = byTop;
   const pod = (h, n) => !h ? '<div></div>' : `<div class="pod p${n}" data-hero="${h.id}">
       <div class="pa">${n===1?'<span class="crown">👑</span>':''}<img src="${img(h.id)}" alt=""></div>
       <div class="pn ell">${esc(h.name)}</div><div class="ps">${fx(h.wr,1)}% побед</div><div class="ps">бан ${fx(h.ban,0)}%</div>
@@ -275,8 +276,13 @@ function viewMeta(){
     <div class="lead">Кто сейчас сильнее всех: винрейт, пики и баны за ${esc(periodName())}.</div>
     <div class="chips">${roleChips}</div>
     <h2>🏆 Топ меты</h2>
-    ${byMeta.length >= 3 ? `<div class="podium">${pod(p2,2)}${pod(p1,1)}${pod(p3,3)}</div>` : '<div class="empty">Мало данных</div>'}
-    ${byMeta.slice(3, 10).length ? `<div class="list" style="margin-top:10px">${byMeta.slice(3,10).map((h,i) => compactRow(h, i+4, fx(h.wr,1)+'%', 'побед')).join('')}</div>` : ''}
+    <div class="chips" style="padding-top:0">
+      <div class="chip ${state.metaSort==='meta'?'on':''}" data-msort="meta">🏆 По мете Штаба</div>
+      <div class="chip ${state.metaSort==='wr'?'on':''}" data-msort="wr">📈 По % побед, как на сайте</div></div>
+    ${byTop.length >= 3 ? `<div class="podium">${pod(p2,2)}${pod(p1,1)}${pod(p3,3)}</div>` : '<div class="empty">Мало данных</div>'}
+    ${byTop.slice(3, 10).length ? `<div class="list" style="margin-top:10px">${byTop.slice(3,10).map((h,i) => compactRow(h, i+4, fx(h.wr,1)+'%', 'побед')).join('')}</div>` : ''}
+    <div class="note">${state.metaSort==='wr' ? 'Как в рейтинге на сайте Moonton: только % побед.' : 'Мета Штаба: % побед с поправкой на число игр + как часто героя берут и банят.'}</div>
+    ${trendsBlock()}
     ${!state.metaRole ? `<h2>🛣 Лучшие по линиям</h2><div class="hscroll">${laneBest}</div>` : ''}
     <h2>📋 Тир-лист <small>нажми на героя</small></h2>
     <div class="tiers">${tiers}</div>
@@ -287,6 +293,23 @@ function viewMeta(){
       <div class="list">${hidden.map((h,i) => compactRow(h, i+1, `<span class="wr-hi">${fx(h.wr,1)}%</span>`, 'побед')).join('')}</div>` : ''}
     <h2>📉 Слабые сейчас</h2><div class="list">${weak.map((h,i) => compactRow(h, i+1, `<span class="${wrCls(h.wr)}">${fx(h.wr,1)}%</span>`, 'побед')).join('')}</div>
     ${FOOT}`;
+}
+
+// тренды дня: сравниваем место в мете за день и за неделю
+function trendsBlock(){
+  if (!DB.cfg.has_day) return '';
+  const hs = DB.heroes.filter(h => h.d1 && h.d1.place && h._w.place && (!state.metaRole || h.roles.includes(state.metaRole)));
+  if (!hs.length) return '';
+  const delta = h => h._w.place - h.d1.place;          // + значит поднялся
+  const up = [...hs].filter(h => delta(h) > 0).sort((a,b) => delta(b) - delta(a)).slice(0, 5);
+  const down = [...hs].filter(h => delta(h) < 0).sort((a,b) => delta(a) - delta(b)).slice(0, 5);
+  const ban = [...hs].map(h => [h, h.d1.ban - h._w.ban]).filter(x => x[1] > 0.3).sort((a,b) => b[1] - a[1]).slice(0, 5);
+  const row = (h, i, val, sub) => compactRow(h, i, val, sub);
+  return `<h2>📊 Тренды дня</h2>
+    <div class="lead">Сравниваем вчерашний день с неделей: кто резко пошёл вверх, а кто сдал.</div>
+    ${up.length ? `<div class="lbl">📈 Растут сегодня</div><div class="list">${up.map((h,i) => row(h, i+1, `<span class="wr-hi">+${delta(h)}</span>`, `мест · ${h.d1.place}-й`)).join('')}</div>` : ''}
+    ${down.length ? `<div class="lbl">📉 Падают сегодня</div><div class="list">${down.map((h,i) => row(h, i+1, `<span class="wr-lo">${delta(h)}</span>`, `мест · ${h.d1.place}-й`)).join('')}</div>` : ''}
+    ${ban.length ? `<div class="lbl">🚫 Банить стали чаще</div><div class="list">${ban.map(([h,d],i) => row(h, i+1, `<span class="wr-lo">+${d.toFixed(1)}%</span>`, `бан · ${fx(h.d1.ban,1)}%`)).join('')}</div>` : ''}`;
 }
 
 // ---------------- герои ----------------
@@ -539,7 +562,7 @@ function route(){
   ({meta:viewMeta, heroes:viewHeroes, players:viewPlayers, me:viewMe, more:viewMore})[state.tab]();
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-period],[data-hero],[data-player],[data-role],[data-lane],[data-sort],[data-mrole],[data-pkind],[data-prole],[data-pregion],[data-f],[data-addmain],[data-unmain],[data-vote],[data-write],[data-link],[data-copy],[data-go],[data-act],nav button');
+  const t = e.target.closest('[data-msort],[data-period],[data-hero],[data-player],[data-role],[data-lane],[data-sort],[data-mrole],[data-pkind],[data-prole],[data-pregion],[data-f],[data-addmain],[data-unmain],[data-vote],[data-write],[data-link],[data-copy],[data-go],[data-act],nav button');
   if (!t) return;
   const d = t.dataset;
   if (d.hero) { location.hash = '#/hero/' + d.hero; return; }
@@ -570,6 +593,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (d.period) { applyPeriod(d.period); haptic(); return route(); }
+  if (d.msort) { state.metaSort = d.msort; haptic(); return route(); }
   if (d.role !== undefined) state.role = d.role;
   else if (d.lane !== undefined) state.lane = d.lane;
   else if (d.sort) state.sort = d.sort;
