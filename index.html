@@ -278,10 +278,10 @@ function viewMeta(){
     <h2>🏆 Топ меты</h2>
     <div class="chips" style="padding-top:0">
       <div class="chip ${state.metaSort==='meta'?'on':''}" data-msort="meta">🏆 По мете Штаба</div>
-      <div class="chip ${state.metaSort==='wr'?'on':''}" data-msort="wr">📈 По % побед, как на сайте</div></div>
+      <div class="chip ${state.metaSort==='wr'?'on':''}" data-msort="wr">📈 По проценту побед</div></div>
     ${byTop.length >= 3 ? `<div class="podium">${pod(p2,2)}${pod(p1,1)}${pod(p3,3)}</div>` : '<div class="empty">Мало данных</div>'}
     ${byTop.slice(3, 10).length ? `<div class="list" style="margin-top:10px">${byTop.slice(3,10).map((h,i) => compactRow(h, i+4, fx(h.wr,1)+'%', 'побед')).join('')}</div>` : ''}
-    <div class="note">${state.metaSort==='wr' ? 'Как в рейтинге на сайте Moonton: только % побед.' : 'Мета Штаба: % побед с поправкой на число игр + как часто героя берут и банят.'}</div>
+    <div class="note">${state.metaSort==='wr' ? 'Порядок только по проценту побед.' : 'Мета Штаба: % побед с поправкой на число игр + как часто героя берут и банят.'}</div>
     ${trendsBlock()}
     ${!state.metaRole ? `<h2>🛣 Лучшие по линиям</h2><div class="hscroll">${laneBest}</div>` : ''}
     <h2>📋 Тир-лист <small>нажми на героя</small></h2>
@@ -295,6 +295,7 @@ function viewMeta(){
     ${FOOT}`;
 }
 
+const plMest = n => (n % 10 === 1 && n % 100 !== 11) ? 'место' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'места' : 'мест';
 // тренды дня: сравниваем место в мете за день и за неделю
 function trendsBlock(){
   if (!DB.cfg.has_day) return '';
@@ -306,10 +307,13 @@ function trendsBlock(){
   const ban = [...hs].map(h => [h, h.d1.ban - h._w.ban]).filter(x => x[1] > 0.3).sort((a,b) => b[1] - a[1]).slice(0, 5);
   const row = (h, i, val, sub) => compactRow(h, i, val, sub);
   return `<h2>📊 Тренды дня</h2>
-    <div class="lead">Сравниваем вчерашний день с неделей: кто резко пошёл вверх, а кто сдал.</div>
-    ${up.length ? `<div class="lbl">📈 Растут сегодня</div><div class="list">${up.map((h,i) => row(h, i+1, `<span class="wr-hi">+${delta(h)}</span>`, `мест · ${h.d1.place}-й`)).join('')}</div>` : ''}
-    ${down.length ? `<div class="lbl">📉 Падают сегодня</div><div class="list">${down.map((h,i) => row(h, i+1, `<span class="wr-lo">${delta(h)}</span>`, `мест · ${h.d1.place}-й`)).join('')}</div>` : ''}
-    ${ban.length ? `<div class="lbl">🚫 Банить стали чаще</div><div class="list">${ban.map(([h,d],i) => row(h, i+1, `<span class="wr-lo">+${d.toFixed(1)}%</span>`, `бан · ${fx(h.d1.ban,1)}%`)).join('')}</div>` : ''}`;
+    <div class="lead">Как изменилось место героя в мете: в среднем за неделю → за последний день.</div>
+    ${up.length ? `<div class="lbl">📈 Поднялись в мете</div><div class="list">${up.map((h,i) => row(h, i+1,
+        `<span class="wr-hi">▲ на ${delta(h)} ${plMest(delta(h))}</span>`, `было ${h._w.place}-е → стало ${h.d1.place}-е`)).join('')}</div>` : ''}
+    ${down.length ? `<div class="lbl">📉 Опустились в мете</div><div class="list">${down.map((h,i) => row(h, i+1,
+        `<span class="wr-lo">▼ на ${-delta(h)} ${plMest(-delta(h))}</span>`, `было ${h._w.place}-е → стало ${h.d1.place}-е`)).join('')}</div>` : ''}
+    ${ban.length ? `<div class="lbl">🚫 Банить стали чаще</div><div class="list">${ban.map(([h,d],i) => row(h, i+1,
+        `<span class="wr-lo">${fx(h._w.ban,1)}% → ${fx(h.d1.ban,1)}%</span>`, 'доля банов: неделя → день')).join('')}</div>` : ''}`;
 }
 
 // ---------------- герои ----------------
