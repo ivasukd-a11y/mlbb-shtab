@@ -137,7 +137,7 @@
   <button data-tab="meta" class="on"><i>🏆</i>Мета</button>
   <button data-tab="heroes"><i>🦸</i>Герои</button>
   <button data-tab="players"><i>👥</i>Игроки</button>
-  <button data-tab="me"><i>👤</i>Профиль</button>
+  <button data-tab="me" id="nav-me"><i>👤</i>Профиль</button>
   <button data-tab="more"><i>☰</i>Ещё</button>
 </nav>
 <script>
@@ -208,6 +208,7 @@ function apiError(e){
 async function load(){
   const r = await fetch('api/heroes.json', {cache:'no-cache'}); const d = await r.json();
   DB.heroes = d.heroes; DB.cfg = d.config || {};
+  if (!DB.cfg.teams) $('#nav-me').style.display = 'none';  // профили — в разработке
   DB.heroes.forEach(h => { DB.byId[h.id] = h;
     h._w = {wr:h.wr, pick:h.pick, ban:h.ban, meta:h.meta, place:h.place, tier:h.tier}; });
   $('#upd').textContent = d.updated ? 'данные: ' + d.updated.split('-').reverse().join('.') : 'данные Moonton';
@@ -542,6 +543,26 @@ async function saveForm(){
   } catch(e) { if (e && e.error === 'no_username') $('#app').innerHTML = apiError(e); else toast(e && e.message || 'Не получилось сохранить — сервер не в сети'); }
 }
 
+// ---------------- заглушка: тиммейты в разработке ----------------
+// Код игроков и профилей ниже не удалён: включится, когда в config придёт teams: true (TEAMS_ENABLED=1).
+function viewSoon(){
+  const item = (i, t, s) => `<div class="mrow" style="cursor:default"><span class="num" style="font-size:20px">${i}</span>
+    <div class="grow"><div class="name">${t}</div><div class="sub">${s}</div></div></div>`;
+  $('#app').innerHTML = `
+    <div class="card" style="text-align:center;padding:26px 16px">
+      <div style="font-size:52px;line-height:1">🚧</div>
+      <h2 style="margin:12px 0 6px">Тиммейты и команды</h2>
+      <span style="display:inline-block;font-size:12px;font-weight:700;color:#1a1300;background:linear-gradient(180deg,#f6de95,var(--gold2));border-radius:20px;padding:3px 12px">в разработке</span>
+      <p class="sub" style="font-size:14px;margin:12px 0 0">Мы уже делаем поиск игроков. Скоро он появится прямо здесь.</p></div>
+    <div class="card"><h2 style="margin-top:0">Что будет</h2>
+      ${item('👤','Свой профиль','Ранг, роли, мейны и пара слов о себе')}
+      ${item('🔍','Поиск пати и команд','Фильтры по рангу, роли, региону и времени игры')}
+      ${item('👍','Оценки игроков','Лайк или дизлайк после совместной игры')}
+      ${item('✉️','Связь в Telegram','Написать игроку в один клик')}</div>
+    <button class="btn" data-go="meta">🏆 Пока посмотреть мету</button>
+    ${FOOT}`;
+}
+
 // ---------------- ещё ----------------
 function viewMore(){
   const ch = DB.cfg.news_channel; const bot = DB.cfg.bot || 'mlbb_shtab_bot';
@@ -562,7 +583,8 @@ function viewMore(){
 // ---------------- маршруты и клики ----------------
 function route(){
   let m = location.hash.match(/^#\/hero\/(\d+)/); if (m) return viewHero(+m[1]);
-  m = location.hash.match(/^#\/player\/(\d+)/); if (m) return viewPlayer(m[1]);
+  m = location.hash.match(/^#\/player\/(\d+)/); if (m) return DB.cfg.teams ? viewPlayer(m[1]) : viewSoon();
+  if (!DB.cfg.teams && (state.tab === 'players' || state.tab === 'me')) return viewSoon();
   ({meta:viewMeta, heroes:viewHeroes, players:viewPlayers, me:viewMe, more:viewMore})[state.tab]();
 }
 document.addEventListener('click', e => {
